@@ -115,6 +115,11 @@ def configure_vyos(node, addressingplan):
         tn.read_until(b'vyos login: ')
     return (1, device)
 
+def nextLine(string):
+    for line in string:
+        yield line
+    yield ''
+
 def configure_frr(node, addressingplan):
     with Telnet('localhost', node["console"]) as tn:
         device = node["name"]
@@ -133,8 +138,23 @@ def configure_frr(node, addressingplan):
             return (1, device)
 
         # Get previous config
-        tn.write(b"sh int bri\n")
+        tn.write(b"sh run\n")
+        previous_config = tn.read_until(b"\nend\n")
+        interface_config = dict()
+        frr_version = None
+        bgp_config = dict()
+        prefix_list = list()
+        current_config = None
 
+        line = 'init'
+        while line != '':
+            line = nextLine(previous_config)
+            print(line)
+            if b'frr version' in line and frr_version == None:
+                # Example line: frr version 8.4_git
+                frr_version = line.split()[2]
+            
+        return
         # Please just accept that this works
         # interface_config is a dict which maps interfaces to correct subnet in cidr notation
         interface_config = tn.read_until(prompt, timeout=1).decode().split('\r\n')[3:]
@@ -262,7 +282,7 @@ nodes = [node for node in requests.get(rest_api_url).json() if node["node_id"] i
 if __name__ == '__main__':
     threadlist = []
 
-    for node in [node for node in nodes if node['name'][0] == 'T']:
+    for node in [node for node in nodes if node['name'] == 'R3']:
         threadlist.append(threading.Thread(target=configure_node, args=(node, addressingplan)))
         threadlist[-1].start()
     
