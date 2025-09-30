@@ -116,9 +116,8 @@ def configure_vyos(node, addressingplan):
     return (1, device)
 
 def nextLine(string):
-    for line in string:
-        yield line
-    yield ''
+    for line in string.split(b'\r\n'):
+        yield line.decode()
 
 def configure_frr(node, addressingplan):
     with Telnet('localhost', node["console"]) as tn:
@@ -139,20 +138,24 @@ def configure_frr(node, addressingplan):
 
         # Get previous config
         tn.write(b"sh run\n")
-        previous_config = tn.read_until(b"\nend\n")
+        previous_config = tn.read_until(prompt)
         interface_config = dict()
         frr_version = None
         bgp_config = dict()
         prefix_list = list()
         current_config = None
 
+        print("Line generator reached")
         line = 'init'
-        while line != '':
-            line = nextLine(previous_config)
+        line_reader = nextLine(previous_config)
+        while line != 'end':
+            line = next(line_reader)
             print(line)
-            if b'frr version' in line and frr_version == None:
+            if 'frr version' in line and frr_version == None:
                 # Example line: frr version 8.4_git
                 frr_version = line.split()[2]
+
+        print("Line generator finished")
             
         return
         # Please just accept that this works
